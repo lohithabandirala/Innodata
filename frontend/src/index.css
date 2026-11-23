@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+
+@layer base {
+  body { @apply bg-slate-50 text-slate-800 antialiased dark:bg-ink-950 dark:text-slate-200; font-feature-settings: "cv11", "ss01"; }
+  .num { @apply font-mono tabular-nums; }
+}
+@layer components {
+  .panel { @apply rounded-xl border border-slate-200 bg-white shadow-sm dark:border-ink-700 dark:bg-ink-900 dark:shadow-panel; }
+  .panel-h { @apply flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-ink-700; }
+  .label { @apply text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400; }
+  .input { @apply w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-signal-dim focus:ring-1 focus:ring-signal-dim dark:border-ink-600 dark:bg-ink-850; }
+  .grid-bg { background-image: linear-gradient(rgba(94,234,212,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(94,234,212,0.04) 1px, transparent 1px); background-size: 28px 28px; }
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: #2a3442; border-radius: 6px; }

@@ -1,0 +1,16 @@
+# Default demonstration dataset configuration (maps 1:1 to GenerationConfig).
+name: demo
+image_count: 50
+questions_per_image: 4
+seed: 2026
+defect_rate: 0.75
+max_defects_per_board: 4
+component_density: auto          # auto derives density from the sampled difficulty
+difficulty_distribution: {easy: 0.25, medium: 0.35, hard: 0.25, expert: 0.15}
+renderer: pillow                 # pillow | blender (if installed)
+resolution: 1024
+perturbation_level: 0.5
+splits: {train: 0.6, validation: 0.2, test: 0.2}
+counterfactual_pairs: 4
+robustness_boards: 1
+min_visible_fraction: 0.70
