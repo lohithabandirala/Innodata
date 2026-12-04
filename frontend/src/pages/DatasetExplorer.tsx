@@ -5,13 +5,13 @@ import { qs } from "@/services/api";
 import { Badge, Button, Card, Empty, Field, PageHeader, Select } from "@/components/ui";
 import { DatasetPicker } from "@/components/DatasetPicker";
 import { SampleInspector } from "@/components/SampleInspector";
-import { CAPABILITIES, CAP_LABEL, DEFECTS, human } from "@/lib/utils";
+import { ALL_CAPABILITIES, CHART_TYPES, DEFECTS, capLabel, human } from "@/lib/utils";
 
 const PAGE = 36;
 
 export default function DatasetExplorer() {
   const [ds, setDs] = useState("");
-  const [f, setF] = useState<any>({ search: "", defect: "", capability: "", difficulty: "", split: "", defective: "", set_kind: "" });
+  const [f, setF] = useState<any>({ search: "", domain: "", chart_type: "", defect: "", capability: "", difficulty: "", split: "", defective: "", set_kind: "" });
   const [page, setPage] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
   const meta = useApi<any>(ds ? `/api/datasets/${ds}` : null, [ds]);
@@ -27,14 +27,16 @@ export default function DatasetExplorer() {
         Filter by defect, question type, difficulty and split. Selecting an image shows its questions, overlays and evidence-visibility checks.
       </PageHeader>
       <Card bodyClass="p-3">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
           <Field label="Dataset"><DatasetPicker value={ds} onChange={setDs} /></Field>
           <Field label="Board ID">
             <div className="relative"><Search className="absolute left-2 top-2 h-3.5 w-3.5 text-slate-400" />
               <input className="input pl-7" placeholder="PCB_000…" value={f.search} onChange={(e) => set("search", e.target.value)} /></div>
           </Field>
+          <Field label="Domain"><Select value={f.domain} onChange={(v) => set("domain", v)} options={[{ value: "", label: "any" }, { value: "pcb", label: "PCB boards" }, { value: "chart", label: "Charts" }]} /></Field>
+          <Field label="Chart type"><Select value={f.chart_type} onChange={(v) => set("chart_type", v)} options={[{ value: "", label: "any" }, ...CHART_TYPES.map((c) => ({ value: c, label: c }))]} /></Field>
           <Field label="Defect"><Select value={f.defect} onChange={(v) => set("defect", v)} options={[{ value: "", label: "any" }, ...DEFECTS.map((d) => ({ value: d, label: human(d) }))]} /></Field>
-          <Field label="Question type"><Select value={f.capability} onChange={(v) => set("capability", v)} options={[{ value: "", label: "any" }, ...CAPABILITIES.map((c) => ({ value: c, label: CAP_LABEL[c] }))]} /></Field>
+          <Field label="Question type"><Select value={f.capability} onChange={(v) => set("capability", v)} options={[{ value: "", label: "any" }, ...ALL_CAPABILITIES.map((c) => ({ value: c, label: capLabel(c) }))]} /></Field>
           <Field label="Image difficulty"><Select value={f.difficulty} onChange={(v) => set("difficulty", v)} options={["", "easy", "medium", "hard", "expert"].map((x) => ({ value: x, label: x || "any" }))} /></Field>
           <Field label="Split"><Select value={f.split} onChange={(v) => set("split", v)} options={["", "train", "validation", "test"].map((x) => ({ value: x, label: x || "any" }))} /></Field>
           <Field label="Board state"><Select value={f.defective} onChange={(v) => set("defective", v)} options={[{ value: "", label: "any" }, { value: "true", label: "defective" }, { value: "false", label: "control" }]} /></Field>
@@ -59,7 +61,7 @@ export default function DatasetExplorer() {
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-1 text-left">
                       <div className="num text-[9px] text-slate-100">{s.board_id}</div>
                       <div className="flex items-center gap-1 whitespace-nowrap text-[8px] text-slate-300">
-                        <span className={`h-1.5 w-1.5 rounded-full ${s.is_defective ? "bg-rosex" : "bg-signal"}`} />{s.question_count}q · {s.difficulty}
+                        <span className={`h-1.5 w-1.5 rounded-full ${s.domain === "chart" ? "bg-sky-400" : s.is_defective ? "bg-rosex" : "bg-signal"}`} />{s.domain === "chart" ? `${s.chart_type} · ` : ""}{s.question_count}q · {s.difficulty}
                       </div>
                     </div>
                   </button>

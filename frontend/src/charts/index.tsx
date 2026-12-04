@@ -55,10 +55,9 @@ export function Donut({ data, height = 220 }: { data: Record<string, number>; he
 }
 
 /** models: [{name, scores: {cap: 0..1}}] */
-export function CapabilityBars({ models, height = 280 }: { models: { name: string; scores: Record<string, number | null | undefined> }[]; height?: number }) {
-  const caps = Object.keys(CAP_LABEL);
+export function CapabilityBars({ models, height = 280, caps = Object.keys(CAP_LABEL), labels = CAP_LABEL }: { models: { name: string; scores: Record<string, number | null | undefined> }[]; height?: number; caps?: string[]; labels?: Record<string, string> }) {
   const rows = caps.map((c) => {
-    const r: any = { cap: CAP_LABEL[c] };
+    const r: any = { cap: labels[c] ?? c };
     models.forEach((m) => (r[m.name] = m.scores[c] != null ? +((m.scores[c] as number) * 100).toFixed(1) : null));
     return r;
   });
@@ -76,9 +75,9 @@ export function CapabilityBars({ models, height = 280 }: { models: { name: strin
   );
 }
 
-export function CapabilityRadar({ models, height = 320 }: { models: { name: string; scores: Record<string, number | null | undefined> }[]; height?: number }) {
-  const rows = Object.keys(CAP_LABEL).map((c) => {
-    const r: any = { cap: CAP_LABEL[c] };
+export function CapabilityRadar({ models, height = 320, caps = Object.keys(CAP_LABEL), labels = CAP_LABEL }: { models: { name: string; scores: Record<string, number | null | undefined> }[]; height?: number; caps?: string[]; labels?: Record<string, string> }) {
+  const rows = caps.map((c) => {
+    const r: any = { cap: labels[c] ?? c };
     models.forEach((m) => (r[m.name] = m.scores[c] != null ? +((m.scores[c] as number) * 100).toFixed(1) : 0));
     return r;
   });

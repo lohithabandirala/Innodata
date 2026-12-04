@@ -3,6 +3,11 @@ import { authedImage } from "@/services/api";
 import { Chip, Spinner } from "@/components/ui";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 
+const CHART_LAYERS = [
+  { key: "component_boxes", label: "Element boxes" },
+  { key: "defect_boxes", label: "Text boxes" },
+];
+
 const LAYERS = [
   { key: "component_boxes", label: "Component boxes" },
   { key: "defect_boxes", label: "Defect boxes" },
@@ -11,8 +16,8 @@ const LAYERS = [
 ];
 
 /** Zoomable image with ground-truth overlay layers (overlays are fetched with the inspector header). */
-export function ImageViewer({ sampleId, allowOverlay = true, height = 520, highlight }: {
-  sampleId: string; allowOverlay?: boolean; height?: number; highlight?: { bbox: number[] | null; norm?: boolean; color?: string; label?: string }[];
+export function ImageViewer({ sampleId, allowOverlay = true, height = 520, highlight, domain }: {
+  sampleId: string; allowOverlay?: boolean; height?: number; domain?: string; highlight?: { bbox: number[] | null; norm?: boolean; color?: string; label?: string }[];
 }) {
   const [layers, setLayers] = useState<string[]>([]);
   const [src, setSrc] = useState<string>("");
@@ -49,7 +54,7 @@ export function ImageViewer({ sampleId, allowOverlay = true, height = 520, highl
       {allowOverlay && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <span className="label mr-1">Ground-truth overlay</span>
-          {LAYERS.map((l) => (
+          {(domain === "chart" ? CHART_LAYERS : LAYERS).map((l) => (
             <Chip key={l.key} active={layers.includes(l.key)} onClick={() => setLayers((s) => (s.includes(l.key) ? s.filter((x) => x !== l.key) : [...s, l.key]))}>
               {l.label}
             </Chip>

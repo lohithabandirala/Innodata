@@ -4,7 +4,7 @@ import { api, qs } from "@/services/api";
 import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, PageHeader, Stat } from "@/components/ui";
 import { DatasetPicker } from "@/components/DatasetPicker";
 import { ImageViewer } from "@/components/ImageViewer";
-import { CAP_LABEL, ans, human, pct } from "@/lib/utils";
+import { CAP_LABEL, ans, human, pct , capLabel } from "@/lib/utils";
 
 export default function Review() {
   const [ds, setDs] = useState("");
@@ -60,7 +60,7 @@ export default function Review() {
             <ImageViewer sampleId={q.image_id} height={560} />
           </Card></div>
           <div className="xl:col-span-2"><Card title="Question">
-            <div className="mb-2 flex flex-wrap gap-1"><Badge tone="violet">{CAP_LABEL[q.capability]}</Badge><Badge>{q.difficulty}</Badge><Badge>{q.answer_type}</Badge>{q.reviewed && <Badge tone="signal">reviewed</Badge>}</div>
+            <div className="mb-2 flex flex-wrap gap-1"><Badge tone="violet">{capLabel(q.capability)}</Badge><Badge>{q.difficulty}</Badge><Badge>{q.answer_type}</Badge>{q.reviewed && <Badge tone="signal">reviewed</Badge>}</div>
             <p className="text-sm">{q.question_text}</p>
             {q.options && <p className="num mt-1 text-[11px] text-slate-500">options: {q.options.join(", ")}</p>}
             <Field label="Your blind answer (optional)"><input className="input num" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder='e.g. 3, "yes", "upper_left"' /></Field>

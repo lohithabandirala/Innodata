@@ -42,7 +42,7 @@ export default function Leaderboard() {
       </Card>
       <Card className="mt-4" bodyClass="p-0">
         {!rows.length ? <div className="p-4"><Empty title="No evaluated models">Run an evaluation first — the leaderboard never shows models without real results.</Empty></div> : (
-          <Table head={["", th("rank", "Rank"), "Provider", "Model", th("overall_score", "Overall"), ...COLS.map((c) => th(c, CAP_LABEL[c])), th("robustness", "Robustness"), "n"]}>
+          <Table head={["", th("rank", "Rank"), "Provider", "Model", th("overall_score", "Overall"), th("chart_score", "Charts"), ...COLS.map((c) => th(c, CAP_LABEL[c])), th("robustness", "Robustness"), "n"]}>
             {rows.map((r: any) => (
               <tr key={key(r)} className="hover:bg-slate-50 dark:hover:bg-ink-850">
                 <td className="px-3 py-2"><input type="checkbox" className="accent-teal-400" checked={cmp.includes(key(r))} onChange={() => setCmp(cmp.includes(key(r)) ? cmp.filter((x) => x !== key(r)) : [...cmp, key(r)])} /></td>
@@ -52,6 +52,7 @@ export default function Leaderboard() {
                   <div className="num text-[10px] text-slate-500">{r.dataset_id}</div></td>
                 <td className="px-3 py-2"><div className="num text-base font-semibold text-teal-700 dark:text-signal">{fmt(r.overall_score)}</div>
                   {r.overall_ci95 && <div className="num text-[10px] text-slate-500">CI {r.overall_ci95[0]}–{r.overall_ci95[1]}</div>}</td>
+                <td className="num px-3 py-2 text-xs">{fmt(r.chart_score)}</td>
                 {COLS.map((c) => <td key={c} className="num px-3 py-2 text-xs">{pct(r[c], 0)}</td>)}
                 <td className="num px-3 py-2 text-xs">{r.robustness != null ? pct(r.robustness, 0) : "—"}</td>
                 <td className="num px-3 py-2 text-xs text-slate-500">{r.n_items}</td>

@@ -16,6 +16,31 @@ export const CAPABILITIES = [
   "multi_step_reasoning",
 ] as const;
 
+export const CHART_CAPABILITIES = [
+  "chart_extremum",
+  "chart_value_reading",
+  "chart_comparison",
+  "chart_counting",
+  "chart_ranking",
+  "chart_trend",
+  "chart_text_reading",
+] as const;
+
+export const CHART_CAP_LABEL: Record<string, string> = {
+  chart_extremum: "Chart · extremum",
+  chart_value_reading: "Chart · value reading",
+  chart_comparison: "Chart · comparison",
+  chart_counting: "Chart · counting",
+  chart_ranking: "Chart · ranking",
+  chart_trend: "Chart · trend",
+  chart_text_reading: "Chart · text / legend",
+};
+
+export const ALL_CAPABILITIES = [...CAPABILITIES, ...CHART_CAPABILITIES];
+export const CHART_TYPES = ["bar", "line", "pie"];
+
+export const capLabel = (c?: string | null) => (c ? CAP_LABEL[c] || CHART_CAP_LABEL[c] || c.replace(/_/g, " ") : "—");
+
 export const CAP_LABEL: Record<string, string> = {
   object_recognition: "Recognition",
   defect_detection: "Defect detection",

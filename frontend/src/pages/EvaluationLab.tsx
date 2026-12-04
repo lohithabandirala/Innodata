@@ -5,7 +5,7 @@ import { api } from "@/services/api";
 import { useApi } from "@/hooks/useApi";
 import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, MockBadge, PageHeader, Progress, Select, Stat } from "@/components/ui";
 import { DatasetPicker } from "@/components/DatasetPicker";
-import { CAPABILITIES, CAP_LABEL, fmtDate } from "@/lib/utils";
+import { CAPABILITIES, CAP_LABEL, fmtDate , ALL_CAPABILITIES, capLabel } from "@/lib/utils";
 
 export default function EvaluationLab() {
   const [ds, setDs] = useState("");
@@ -13,7 +13,7 @@ export default function EvaluationLab() {
   const providers = useApi<any[]>("/api/providers/status");
   const runs = useApi<any[]>("/api/evaluations", [], 1500, (d) => d.some((r) => r.status === "running" || r.status === "queued"));
   const [sel, setSel] = useState<string[]>([]);
-  const [caps, setCaps] = useState<string[]>([...CAPABILITIES]);
+  const [caps, setCaps] = useState<string[]>([...ALL_CAPABILITIES]);
   const [splits, setSplits] = useState<string[]>([]);
   const [kinds, setKinds] = useState<string[]>([]);
   const [repeats, setRepeats] = useState(1);
@@ -29,7 +29,7 @@ export default function EvaluationLab() {
     setBusy(true); setErr(null);
     try {
       const r = await api.post("/api/evaluations/run", {
-        dataset_id: ds, model_ids: sel, capabilities: caps.length === CAPABILITIES.length ? null : caps, splits: splits.length ? splits : null,
+        dataset_id: ds, model_ids: sel, capabilities: caps.length === ALL_CAPABILITIES.length ? null : caps, splits: splits.length ? splits : null,
         set_kinds: kinds.length ? kinds : null, repeats, concurrency: conc, max_questions: maxQ ? +maxQ : null,
       });
       if (!r.created) setErr(`An identical run already exists (${r.id}); showing it below. Change settings to start a new one.`);
@@ -93,7 +93,7 @@ export default function EvaluationLab() {
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             <div className="md:col-span-3">
               <div className="label mb-1">Question categories</div>
-              <div className="flex flex-wrap gap-1">{CAPABILITIES.map((c) => <Chip key={c} active={caps.includes(c)} onClick={() => toggle(caps, setCaps, c)}>{CAP_LABEL[c]}</Chip>)}</div>
+              <div className="flex flex-wrap gap-1">{ALL_CAPABILITIES.map((c) => <Chip key={c} active={caps.includes(c)} onClick={() => toggle(caps, setCaps, c)}>{capLabel(c)}</Chip>)}</div>
             </div>
             <div><div className="label mb-1">Splits (none = all)</div><div className="flex flex-wrap gap-1">{["train", "validation", "test"].map((s) => <Chip key={s} active={splits.includes(s)} onClick={() => toggle(splits, setSplits, s)}>{s}</Chip>)}</div></div>
             <div className="md:col-span-2"><div className="label mb-1">Question sets (none = all)</div><div className="flex flex-wrap gap-1">{["standard", "counterfactual", "robustness", "real_transfer"].map((s) => <Chip key={s} active={kinds.includes(s)} onClick={() => toggle(kinds, setKinds, s)}>{s}</Chip>)}</div></div>

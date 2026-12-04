@@ -4,7 +4,7 @@ import { api } from "@/services/api";
 import { useApi } from "@/hooks/useApi";
 import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, PageHeader, Progress, Select } from "@/components/ui";
 import { SampleInspector } from "@/components/SampleInspector";
-import { DEFECTS, PHYSICAL, fmtDate, human } from "@/lib/utils";
+import { CHART_TYPES, DEFECTS, PHYSICAL, fmtDate, human } from "@/lib/utils";
 
 export default function DatasetStudio() {
   const defaults = useApi<any>("/api/generation/defaults");
@@ -43,10 +43,27 @@ export default function DatasetStudio() {
         <Card title="Generation configuration" className="lg:col-span-1">
           {!cfg ? <div className="text-xs text-slate-500">loading…</div> : (
             <div className="space-y-3">
+              <Field label="Image domain" hint="PCB boards, charts (bar / line / pie), or both">
+                <Select value={cfg.domain || "pcb"} onChange={(v) => set("domain", v)} options={[{ value: "pcb", label: "PCB boards" }, { value: "chart", label: "Charts" }, { value: "both", label: "PCB + charts" }]} />
+              </Field>
+              {cfg.domain !== "pcb" && cfg.chart && (
+                <div className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-ink-700">
+                  <div className="label">Chart family</div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {cfg.domain === "both" && <Field label="Charts"><input className="input num" type="number" min={1} value={cfg.chart.image_count} onChange={(e) => set("chart", { ...cfg.chart, image_count: +e.target.value })} /></Field>}
+                    <Field label="Robustness sets" hint="×5 variants"><input className="input num" type="number" min={0} value={cfg.chart.robustness_sets} onChange={(e) => set("chart", { ...cfg.chart, robustness_sets: +e.target.value })} /></Field>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {CHART_TYPES.map((t) => (
+                      <Chip key={t} active={cfg.chart.chart_types.includes(t)} onClick={() => set("chart", { ...cfg.chart, chart_types: cfg.chart.chart_types.includes(t) ? cfg.chart.chart_types.filter((x: string) => x !== t) : [...cfg.chart.chart_types, t] })}>{t}</Chip>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Name"><input className="input" value={cfg.name} onChange={(e) => set("name", e.target.value)} /></Field>
                 <Field label="Random seed"><input className="input num" type="number" value={cfg.seed} onChange={(e) => set("seed", +e.target.value)} /></Field>
-                <Field label="Images"><input className="input num" type="number" min={1} value={cfg.image_count} onChange={(e) => set("image_count", +e.target.value)} /></Field>
+                <Field label={cfg.domain === "chart" ? "Charts" : "Images (boards)"}><input className="input num" type="number" min={1} value={cfg.image_count} onChange={(e) => set("image_count", +e.target.value)} /></Field>
                 <Field label="Questions / image"><input className="input num" type="number" min={1} max={20} value={cfg.questions_per_image} onChange={(e) => set("questions_per_image", +e.target.value)} /></Field>
                 <Field label="Component density">
                   <Select value={cfg.component_density} onChange={(v) => set("component_density", v)} options={["auto", "low", "medium", "high"].map((x) => ({ value: x, label: x }))} />
@@ -114,7 +131,7 @@ export default function DatasetStudio() {
                   {(d.status === "running" || d.status === "pending") && <div className="mt-2"><Progress value={d.progress} /><div className="mt-1 text-[11px] text-slate-500">{d.message}</div></div>}
                   {d.status === "completed" && (
                     <div className="num mt-1 flex flex-wrap gap-x-4 text-[11px] text-slate-500">
-                      <span>{d.stats?.images} images</span><span>{d.stats?.questions} questions</span><span>{d.stats?.defective_images ?? "—"} defective / {d.stats?.normal_images ?? "—"} control</span>
+                      <span>{d.stats?.images} images</span>{d.stats?.by_domain_images?.chart ? <span>{d.stats.by_domain_images.chart} charts</span> : null}<span>{d.stats?.questions} questions</span><span>{d.stats?.defective_images ?? "—"} defective / {d.stats?.normal_images ?? "—"} control</span>
                       <span>{d.stats?.counterfactual_pairs ?? 0} CF pairs</span><span>{d.stats?.rejected_candidates ?? 0} rejected candidates</span><span>seed {d.seed}</span><span>{fmtDate(d.created_at)}</span>
                     </div>
                   )}

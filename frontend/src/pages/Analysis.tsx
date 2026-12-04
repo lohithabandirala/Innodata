@@ -5,12 +5,12 @@ import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, MockBadge, PageHead
 import { DatasetPicker } from "@/components/DatasetPicker";
 import { ImageViewer } from "@/components/ImageViewer";
 import { CalibrationChart, CapabilityBars, CapabilityRadar, ConfusionMatrix, Histogram, MultiLine } from "@/charts";
-import { CAPABILITIES, CAP_LABEL, ans, human, pct } from "@/lib/utils";
+import { ALL_CAPABILITIES, CHART_CAPABILITIES, CHART_CAP_LABEL, ans, capLabel, human, pct } from "@/lib/utils";
 
-const FAILS = ["object_missed", "incorrect_object_type", "counting_error", "defect_not_detected", "incorrect_defect_classification", "incorrect_position",
+const FAILS = ["chart_wrong_element", "chart_value_misread", "chart_order_error", "chart_trend_error", "chart_text_misread", "object_missed", "incorrect_object_type", "counting_error", "defect_not_detected", "incorrect_defect_classification", "incorrect_position",
   "incorrect_orientation", "incorrect_spatial_relation", "reasoning_failure", "unsupported_or_hallucinated_observation", "invalid_response_format", "api_failure"];
 const DIFF_ORDER = ["easy", "medium", "hard", "expert", "real"];
-const ROB_ORDER = ["original", "low_light", "high_glare", "blurred", "rotated", "noisy", "low_resolution", "occluded"];
+const ROB_ORDER = ["original", "low_light", "high_glare", "blurred", "rotated", "noisy", "low_resolution", "occluded", "jpeg", "noise", "blur"];
 
 export default function Analysis() {
   const [ds, setDs] = useState("");
@@ -62,6 +62,8 @@ export default function Analysis() {
               ) : <Empty title="No robustness questions in these runs" />}
             </Card>
           </div>
+
+          {models.some((m: any) => m.by_chart_type && Object.keys(m.by_chart_type).length) && <ChartBreakdown models={models} name={name} />}
 
           <div className="mb-2 mt-6 flex items-center gap-3">
             <h2 className="text-sm font-semibold">Error structure for</h2>
@@ -125,7 +127,7 @@ function FailureGallery({ models }: { models: any[] }) {
       <ErrorNote error={f.error} />
       <div className="mb-3 grid gap-2 md:grid-cols-3">
         <Select value={model} onChange={setModel} options={[{ value: "", label: "all models" }, ...Array.from(new Map(models.map((m) => [m.model_config_id, m])).values()).map((m: any) => ({ value: m.model_config_id, label: m.model }))]} />
-        <Select value={cap} onChange={setCap} options={[{ value: "", label: "all capabilities" }, ...CAPABILITIES.map((c) => ({ value: c, label: CAP_LABEL[c] }))]} />
+        <Select value={cap} onChange={setCap} options={[{ value: "", label: "all capabilities" }, ...ALL_CAPABILITIES.map((c) => ({ value: c, label: capLabel(c) }))]} />
         <Select value={cat} onChange={setCat} options={[{ value: "", label: "all error types" }, ...FAILS.map((c) => ({ value: c, label: human(c) }))]} />
       </div>
       {!items.length ? <Empty title="No failures match" /> : (
@@ -134,7 +136,7 @@ function FailureGallery({ models }: { models: any[] }) {
             <div key={x.response_id} className="rounded-lg border border-slate-200 p-2 dark:border-ink-700">
               <ImageViewer sampleId={x.sample_id} allowOverlay={false} height={230}
                 highlight={[{ bbox: x.evidence_bbox, color: "#5eead4", label: "reference" }, { bbox: x.model_evidence_bbox, norm: true, color: "#fb7185", label: "model" }]} />
-              <div className="mt-2 flex flex-wrap gap-1"><Badge tone="violet">{CAP_LABEL[x.capability]}</Badge><Badge tone="rose">{human(x.failure_category)}</Badge><Badge>{x.difficulty}</Badge></div>
+              <div className="mt-2 flex flex-wrap gap-1"><Badge tone="violet">{capLabel(x.capability)}</Badge>{x.chart_type && <Badge tone="blue">{x.chart_type}</Badge>}<Badge tone="rose">{human(x.failure_category)}</Badge><Badge>{x.difficulty}</Badge></div>
               <div className="mt-1.5 text-xs">{x.question_text}</div>
               <div className="num mt-1.5 grid grid-cols-2 gap-2 text-[11px]">
                 <div><div className="label">reference</div><div className="text-teal-700 dark:text-signal">{ans(x.gold_answer)}</div></div>
@@ -163,5 +165,40 @@ function FailureGallery({ models }: { models: any[] }) {
         </div>
       )}
     </Card>
+  );
+}
+
+function ChartBreakdown({ models, name }: { models: any[]; name: (m: any) => string }) {
+  const cm = models.filter((m) => m.by_chart_type && Object.keys(m.by_chart_type).length);
+  const types = Array.from(new Set(cm.flatMap((m) => Object.keys(m.by_chart_type)))).sort();
+  const templates = Array.from(new Set(cm.flatMap((m) => Object.keys(m.by_template || {}).filter((t) => t.startsWith("chart_"))))).sort();
+  const caps = CHART_CAPABILITIES.filter((c) => cm.some((m) => m.capabilities?.[c]));
+  return (
+    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <Card title="Chart understanding · capability profile" subtitle="Accuracy per chart capability (domain = chart)">
+        <CapabilityBars height={300} caps={caps} labels={CHART_CAP_LABEL} models={cm.map((m) => ({ name: name(m), scores: Object.fromEntries(caps.map((c) => [c, m.capabilities?.[c]?.score])) }))} />
+      </Card>
+      <Card title="Accuracy by chart type" subtitle="Reference answers computed from exact chart data" bodyClass="p-0">
+        <Table head={["Model", "Chart score", ...types]}>
+          {cm.map((m) => (
+            <tr key={m.model_config_id}>
+              <td className="px-3 py-2 text-xs">{name(m)}</td>
+              <td className="num px-3 py-2 text-xs">{m.domain_scores?.chart ?? "—"}</td>
+              {types.map((t) => <td key={t} className="num px-3 py-2 text-xs">{m.by_chart_type[t] ? `${pct(m.by_chart_type[t].accuracy, 0)} · n=${m.by_chart_type[t].n}` : "—"}</td>)}
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <Card title="Accuracy by chart question template" className="lg:col-span-2" bodyClass="p-0">
+        <Table head={["Template", ...cm.map((m) => name(m))]}>
+          {templates.map((t) => (
+            <tr key={t}>
+              <td className="num px-3 py-1.5 text-xs">{t.replace(/^chart_/, "")}</td>
+              {cm.map((m) => { const v = m.by_template?.[t]; return <td key={m.model_config_id} className="num px-3 py-1.5 text-xs">{v ? `${pct(v.accuracy, 0)} · n=${v.n}` : "—"}</td>; })}
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </div>
   );
 }

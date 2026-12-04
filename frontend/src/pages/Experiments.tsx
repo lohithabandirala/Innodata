@@ -3,7 +3,7 @@ import { Download, FileText } from "lucide-react";
 import { useApi } from "@/hooks/useApi";
 import { download } from "@/services/api";
 import { Badge, Button, Card, Empty, MockBadge, PageHeader, Table } from "@/components/ui";
-import { CAP_LABEL, fmtDate, human, pct } from "@/lib/utils";
+import { CAP_LABEL, fmtDate, human, pct , capLabel } from "@/lib/utils";
 
 export default function Experiments() {
   const { runId } = useParams();
@@ -44,7 +44,7 @@ export default function Experiments() {
                   ["Generator version", r.versions?.generator], ["Question-template version", r.versions?.question_templates],
                   ["Scoring policy", r.versions?.scoring_policy], ["System prompt sha256", r.versions?.system_prompt_sha256],
                   ["Models", r.model_ids.join(", ")], ["Questions × models × repeats", `${r.total}`],
-                  ["Repeats", r.settings?.repeats], ["Capabilities", r.settings?.capabilities?.map((c: string) => CAP_LABEL[c]).join(", ") || "all"],
+                  ["Repeats", r.settings?.repeats], ["Capabilities", r.settings?.capabilities?.map((c: string) => capLabel(c)).join(", ") || "all"],
                   ["Splits", r.settings?.splits?.join(", ") || "all"], ["Sets", r.settings?.set_kinds?.join(", ") || "all"],
                   ["Processed / correct / incorrect / failed", `${r.processed} / ${r.correct} / ${r.incorrect} / ${r.failed}`],
                   ["Tokens in / out", `${r.input_tokens} / ${r.output_tokens}`], ["Estimated cost", r.estimated_cost_usd ? `$${r.estimated_cost_usd}` : "—"],
