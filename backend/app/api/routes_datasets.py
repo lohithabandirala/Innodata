@@ -80,13 +80,14 @@ def _sample(s: ImageSample, n_q: int | None = None) -> dict:
             "variant": s.variant, "split": s.split, "seed": s.seed, "width": s.width, "height": s.height, "checksum": s.checksum,
             "is_defective": s.is_defective, "defect_categories": s.defect_categories, "difficulty": s.difficulty,
             "visual_difficulty": s.visual_difficulty, "quality_metrics": s.quality_metrics, "pair_id": s.pair_id, "pair_role": s.pair_role,
-            "image_url": f"/api/samples/{s.id}/image", "question_count": n_q}
+            "image_url": f"/api/samples/{s.id}/image", "question_count": n_q, "domain": s.domain or "pcb",
+            "chart_type": (s.quality_metrics or {}).get("chart_type") if s.domain == "chart" else None}
 
 
 @router.get("/datasets/{dataset_id}/samples")
 def list_samples(dataset_id: str, split: str | None = None, defect: str | None = None, difficulty: str | None = None,
                  capability: str | None = None, defective: bool | None = None, search: str | None = None, set_kind: str | None = None,
-                 limit: int = Query(60, le=500), offset: int = 0, db: Session = Depends(get_db)):
+                 domain: str | None = None, chart_type: str | None = None, limit: int = Query(60, le=500), offset: int = 0, db: Session = Depends(get_db)):
     q = db.query(ImageSample).filter(ImageSample.dataset_id == dataset_id)
     if split:
         q = q.filter(ImageSample.split == split)
@@ -96,6 +97,8 @@ def list_samples(dataset_id: str, split: str | None = None, defect: str | None =
         q = q.filter(ImageSample.is_defective.is_(defective))
     if search:
         q = q.filter(or_(ImageSample.board_id.contains(search), ImageSample.id.contains(search)))
+    if domain:
+        q = q.filter(ImageSample.domain == domain)
     if capability or set_kind:
         sub = db.query(Question.sample_id).filter(Question.dataset_id == dataset_id)
         if capability:
@@ -106,6 +109,8 @@ def list_samples(dataset_id: str, split: str | None = None, defect: str | None =
     items = q.order_by(ImageSample.board_id).all()
     if defect:
         items = [s for s in items if defect in (s.defect_categories or [])]
+    if chart_type:
+        items = [s for s in items if (s.quality_metrics or {}).get("chart_type") == chart_type]
     total = len(items)
     page = items[offset: offset + limit]
     counts = {}
@@ -185,6 +190,9 @@ def generate_questions(req: QuestionGenRequest, db: Session = Depends(get_db)):
     cfg = GenerationConfig(**ds.config)
     added = 0
     for s in db.query(ImageSample).filter(ImageSample.dataset_id == ds.id, ImageSample.pair_id.is_(None)).all():
+        if s.domain == "chart":
+            added += _extra_chart_questions(db, ds, s, req)
+            continue
         spec = SceneSpec(**s.scene.spec)
         ann = RenderAnnotations(**s.scene.render_annotations)
         gt = GroundTruth(spec, ann, GTConfig(min_visible_fraction=cfg.min_visible_fraction))
@@ -209,6 +217,41 @@ def generate_questions(req: QuestionGenRequest, db: Session = Depends(get_db)):
     db.commit()
     write_manifest(db, ds.id)
     return {"added": added}
+
+
+def _extra_chart_questions(db: Session, ds: Dataset, s: ImageSample, req: "QuestionGenRequest") -> int:
+    from app.chart_generator.config import chart_config
+    from app.chart_generator.ground_truth import ChartGroundTruth
+    from app.chart_generator.questions import CHART_CAPABILITIES, ChartQuestionGenerator, annotate_chart_questions
+    from app.chart_generator.spec import ChartAnnotations, ChartSpec
+    if req.capabilities and not any(c in CHART_CAPABILITIES for c in req.capabilities):
+        return 0
+    spec, ann = ChartSpec(**s.scene.spec), ChartAnnotations(**s.scene.render_annotations)
+    gen = ChartQuestionGenerator(ChartGroundTruth(spec, ann, chart_config()["validation"]), random.Random(derive_seed(spec.seed, req.seed, "extra")))
+    existing = {q.question_text for q in s.questions}
+    drafts = [d for d in gen.generate(req.questions_per_image + 3) if d.question_text not in existing
+              and (not req.capabilities or d.capability in req.capabilities)][: req.questions_per_image]
+    added = 0
+    for k, (q, level, score) in enumerate(annotate_chart_questions(drafts, spec)):
+        qid = f"{s.id}_X{req.seed}_{k:02d}"
+        if db.get(Question, qid):
+            continue
+        db.add(Question(id=qid, sample_id=s.id, dataset_id=ds.id, template_id=q.template_id, template_version=QUESTION_TEMPLATE_VERSION,
+                        capability=q.capability, difficulty=level, difficulty_score=score, question_text=q.question_text, answer_type=q.answer_type,
+                        options=q.options, answer_schema=q.answer_schema, evaluation_method=q.evaluation_method, reasoning_steps=q.reasoning_steps,
+                        split=s.split, set_kind="standard"))
+        db.add(ReferenceAnswer(question_id=qid, gold_answer=q.gold_answer, evidence_instances=q.evidence_instances, evidence_bbox=q.evidence_bbox,
+                               tags=json.loads(json.dumps(q.tags, default=str)), derivation="chart_spec_ground_truth"))
+        added += 1
+    return added
+
+
+@router.get("/charts/templates")
+def chart_templates():
+    """Chart question templates and their capabilities (public metadata, no gold answers)."""
+    from app.chart_generator.questions import CHART_CAPABILITIES, CHART_TEMPLATES
+    return {"capabilities": list(CHART_CAPABILITIES),
+            "templates": [{"id": t, "capability": c, "chart_types": list(ty), "description": d} for t, (c, ty, d) in CHART_TEMPLATES.items()]}
 
 
 @router.get("/questions")

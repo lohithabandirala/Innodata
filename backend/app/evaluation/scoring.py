@@ -17,13 +17,61 @@ FAILURE_CATEGORIES = [
     "object_missed", "incorrect_object_type", "counting_error", "defect_not_detected", "incorrect_defect_classification",
     "incorrect_position", "incorrect_orientation", "incorrect_spatial_relation", "reasoning_failure",
     "unsupported_or_hallucinated_observation", "invalid_response_format", "api_failure",
+    # chart-understanding failures
+    "chart_wrong_element", "chart_value_misread", "chart_order_error", "chart_trend_error", "chart_text_misread",
 ]
+DEFAULT_CHART_WEIGHTS = {"chart_extremum": 0.20, "chart_value_reading": 0.20, "chart_comparison": 0.15, "chart_counting": 0.15,
+                         "chart_ranking": 0.10, "chart_trend": 0.10, "chart_text_reading": 0.10}
+
+
+def is_chart_capability(cap: str) -> bool:
+    return str(cap).startswith("chart_")
+
+
+def chart_scoring() -> dict:
+    from app.chart_generator.config import chart_config
+    return chart_config()["scoring"]
+
+
+def numeric_tolerance(gold: float, tags: dict, sc: dict | None = None) -> float:
+    """Tolerance for a numeric chart answer: max(rel_tol*|gold|, abs_frac*axis_span*tol_scale); pie percentages use
+    an absolute percentage-point band. All knobs live in config/charts.yaml (scoring)."""
+    sc = sc or chart_scoring()
+    if tags.get("percent"):
+        return float(sc["percent_abs_tol"])
+    span = float(tags.get("axis_span") or 0)
+    return max(float(sc["numeric_rel_tol"]) * abs(float(gold)), float(sc["numeric_abs_tol_frac"]) * span * float(tags.get("tol_scale", 1.0)))
+
+
+def kendall_tau(gold: list, pred: list) -> float:
+    pos = {x: i for i, x in enumerate(pred)}
+    n = len(gold)
+    if n < 2 or set(gold) != set(pred):
+        return -1.0
+    conc = disc = 0
+    for i in range(n):
+        for j in range(i + 1, n):
+            if pos[gold[i]] < pos[gold[j]]:
+                conc += 1
+            else:
+                disc += 1
+    return (conc - disc) / (n * (n - 1) / 2)
+
+
+def text_match(gold, pred) -> bool:
+    from app.evaluation.parsing import canonical_text
+    return canonical_text(gold) == canonical_text(pred)
 
 
 def scoring_policy() -> dict:
     cfg = load_yaml_config("models.yaml").get("scoring", {})
     w = {**DEFAULT_WEIGHTS, **(cfg.get("weights") or {})}
-    return {"weights": w, "iou_threshold": float(cfg.get("iou_threshold", 0.5)), "bootstrap_samples": int(cfg.get("bootstrap_samples", 1000))}
+    try:
+        cw = {**DEFAULT_CHART_WEIGHTS, **(chart_scoring().get("weights") or {})}
+    except Exception:  # pragma: no cover - config optional
+        cw = dict(DEFAULT_CHART_WEIGHTS)
+    return {"weights": w, "chart_weights": cw, "iou_threshold": float(cfg.get("iou_threshold", 0.5)),
+            "bootstrap_samples": int(cfg.get("bootstrap_samples", 1000))}
 
 
 @dataclass
@@ -60,6 +108,16 @@ def score_item(capability: str, template_id: str, answer_type: str, gold, parsed
     elif answer_type == "label":
         correct = str(pred).upper() == str(gold).upper()
         score = float(correct)
+    elif answer_type == "number":
+        abs_err = abs(float(pred) - float(gold))
+        correct = abs_err <= numeric_tolerance(gold, tags) + 1e-9
+        score = float(correct)
+    elif answer_type == "text":
+        correct = text_match(gold, pred)
+        score = float(correct)
+    elif answer_type == "ranking":
+        correct = list(pred) == list(gold)
+        score = round((kendall_tau(list(gold), list(pred)) + 1) / 2, 4)
     else:
         correct = pred == gold
         score = float(correct)
@@ -67,6 +125,20 @@ def score_item(capability: str, template_id: str, answer_type: str, gold, parsed
 
 
 def classify_failure(capability, template_id, answer_type, gold, pred, tags) -> str:
+    if is_chart_capability(capability):
+        if capability == "chart_counting":
+            if isinstance(pred, int) and isinstance(gold, int) and pred < gold:
+                return "object_missed"
+            return "counting_error"
+        if capability == "chart_ranking":
+            return "chart_order_error"
+        if capability == "chart_trend":
+            return "chart_trend_error"
+        if capability == "chart_text_reading":
+            return "chart_text_misread"
+        if answer_type == "number":
+            return "chart_value_misread"
+        return "chart_wrong_element"
     if capability == "object_recognition":
         if template_id == "rec_point" or template_id == "rec_label" or template_id == "rec_near_ic":
             return "incorrect_object_type"
@@ -159,7 +231,11 @@ def aggregate(rows: list[dict], policy: dict | None = None) -> dict:
     """rows: dicts with capability, template_id, answer_type, gold, pred, is_correct, score, abs_error, iou,
     confidence, difficulty, failure_category, status, set_kind, pair_key, pair_role, question_id."""
     policy = policy or scoring_policy()
-    weights = policy["weights"]
+    has_pcb = any(not is_chart_capability(r["capability"]) for r in rows)
+    has_chart = any(is_chart_capability(r["capability"]) for r in rows)
+    # each domain's weights sum to 1; with both domains present they contribute equally after renormalisation
+    weights = {**(policy["weights"] if has_pcb or not has_chart else {}),
+               **(policy.get("chart_weights", DEFAULT_CHART_WEIGHTS) if has_chart else {})}
     by_cap: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         by_cap[r["capability"]].append(r)
@@ -187,6 +263,17 @@ def aggregate(rows: list[dict], policy: dict | None = None) -> dict:
             reg = [r for r in rs if r["answer_type"] == "choice"]
             m["region_accuracy"] = round(sum(r["is_correct"] for r in reg) / len(reg), 4) if reg else None
             m["iou@0.5"] = round(sum(r["is_correct"] for r in all_bbox) / len(all_bbox), 4) if all_bbox else None
+        if is_chart_capability(cap):
+            num = [r for r in rs if r["answer_type"] == "number" and r["abs_error"] is not None]
+            if num:
+                m["mean_abs_error"] = round(sum(r["abs_error"] for r in num) / len(num), 4)
+                rel = [r["abs_error"] / abs(float(r["gold"])) for r in num if float(r["gold"]) != 0]
+                m["mean_rel_error"] = round(sum(rel) / len(rel), 4) if rel else None
+            if cap == "chart_ranking":
+                m["mean_kendall_score"] = round(sum(r.get("score", float(r["is_correct"])) for r in rs) / len(rs), 4)
+            if cap == "chart_counting":
+                errs = [r["abs_error"] for r in rs if r["abs_error"] is not None]
+                m["mae"] = round(sum(errs) / len(errs), 4) if errs else None
         m["score"] = m["accuracy"]
         caps[cap] = m
     # macro overall: weighted mean over capabilities that have data; weights renormalised
@@ -222,9 +309,24 @@ def aggregate(rows: list[dict], policy: dict | None = None) -> dict:
             rec_conf[(str(r["gold"]), str(r["pred"]) if r["pred"] is not None else "invalid")] += 1
     count_err = Counter()
     for r in rows:
-        if r["answer_type"] == "integer" and r["pred"] is not None and r["capability"] == "counting":
+        if r["answer_type"] == "integer" and r["pred"] is not None and r["capability"] in ("counting", "chart_counting"):
             count_err[int(r["pred"]) - int(r["gold"])] += 1
     ious = [round(r["iou"], 3) for r in rows if r["iou"] is not None]
+
+    def _group(key):
+        g = defaultdict(list)
+        for r in rows:
+            k = key(r)
+            if k:
+                g[k].append(r)
+        return {k: {"n": len(v), "accuracy": round(sum(x["is_correct"] for x in v) / len(v), 4),
+                    "mean_score": round(sum(x.get("score", float(x["is_correct"])) for x in v) / len(v), 4)} for k, v in sorted(g.items())}
+
+    domain_scores = {}
+    for dom, ws in (("pcb", policy["weights"]), ("chart", policy.get("chart_weights", DEFAULT_CHART_WEIGHTS))):
+        pres = {c: w for c, w in ws.items() if c in caps}
+        if pres:
+            domain_scores[dom] = round(sum(caps[c]["score"] * w for c, w in pres.items()) / sum(pres.values()) * 100, 2)
     return {
         "overall_score": round(overall, 2) if overall is not None else None,
         "overall_ci95": ci,
@@ -238,6 +340,11 @@ def aggregate(rows: list[dict], policy: dict | None = None) -> dict:
         "defect_confusion": [{"gold": g, "pred": p, "count": c} for (g, p), c in sorted(conf.items())],
         "recognition_confusion": [{"gold": g, "pred": p, "count": c} for (g, p), c in sorted(rec_conf.items())],
         "count_error_distribution": {str(k): v for k, v in sorted(count_err.items())},
+        "domain_scores": domain_scores,
+        "by_domain": _group(lambda r: "chart" if is_chart_capability(r["capability"]) else "pcb"),
+        "by_template": _group(lambda r: r.get("template_id")),
+        "by_chart_type": _group(lambda r: r.get("chart_type") if is_chart_capability(r["capability"]) else None),
+        "chart_template_by_type": _group(lambda r: f"{r.get('chart_type')}|{r.get('template_id')}" if is_chart_capability(r["capability"]) else None),
         "iou_values": ious,
         "calibration": calibration([(r["confidence"], r["is_correct"]) for r in rows]),
         "robustness": robustness(rows),

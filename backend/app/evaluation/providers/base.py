@@ -10,7 +10,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.logging import get_logger
-from app.evaluation.prompting import SYSTEM_PROMPT, PublicQuestion, build_user_prompt
+from app.evaluation.prompting import PublicQuestion, build_user_prompt, system_prompt_for
 
 log = get_logger("providers")
 
@@ -66,7 +66,7 @@ class BaseVisionModel:
         if not self.configured():
             return ProviderResult("api_error", error="provider not configured (missing API key)")
         b64 = base64.b64encode(image_bytes).decode()
-        url, headers, body = self.build_request(b64, mime, SYSTEM_PROMPT, build_user_prompt(question))
+        url, headers, body = self.build_request(b64, mime, system_prompt_for(question), build_user_prompt(question))
         return self._post_with_retry(url, headers, body)
 
     def evaluate_question(self, image_bytes: bytes, mime: str, question: PublicQuestion) -> ProviderResult:

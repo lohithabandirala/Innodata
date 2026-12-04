@@ -27,6 +27,8 @@ def coco_for_dataset(db: Session, dataset_id: str) -> dict:
     aid = 1
     samples = db.query(ImageSample).filter(ImageSample.dataset_id == dataset_id).order_by(ImageSample.id).all()
     for idx, s in enumerate(samples, 1):
+        if s.domain == "chart":
+            continue  # chart element boxes are exported in chart_annotations.json
         images.append({"id": idx, "file_name": f"images/{s.board_id}.png", "width": s.width, "height": s.height,
                        "sample_id": s.id, "split": s.split})
         inst = cv2.imread(str(safe_data_path(s.instance_mask_path)), cv2.IMREAD_UNCHANGED)
@@ -69,8 +71,10 @@ def dataset_zip(db: Session, dataset_id: str, include_gold: bool = True) -> byte
         for s in samples:
             sd = safe_data_path(str(Path(s.image_path).parent))
             z.write(sd / "image.png", f"images/{s.board_id}.png")
-            z.write(sd / "instance_mask.png", f"masks/instances/{s.board_id}.png")
-            z.write(sd / "defect_mask.png", f"masks/defects/{s.board_id}.png")
+            if s.instance_mask_path:
+                z.write(sd / "instance_mask.png", f"masks/instances/{s.board_id}.png")
+            if s.defect_mask_path:
+                z.write(sd / "defect_mask.png", f"masks/defects/{s.board_id}.png")
             z.write(sd / "scene.json", f"scenes/{s.board_id}.json")
             z.write(sd / "annotations.json", f"annotations/{s.board_id}.json")
         qs = db.query(Question).filter(Question.dataset_id == dataset_id).order_by(Question.id).all()
@@ -95,6 +99,11 @@ def dataset_zip(db: Session, dataset_id: str, include_gold: bool = True) -> byte
                         r["question_text"], json.dumps(r.get("gold_answer"))])
         z.writestr("questions.csv", out.getvalue())
         z.writestr("annotations_coco.json", json.dumps(coco_for_dataset(db, dataset_id)))
+        charts = [s for s in samples if s.domain == "chart"]
+        if charts:
+            z.writestr("chart_annotations.json", json.dumps([{"sample_id": s.id, "chart_id": s.board_id, "split": s.split,
+                                                              "spec": s.scene.spec, "annotations": s.scene.render_annotations}
+                                                             for s in charts], indent=1))
         z.writestr("README.txt", f"BoardSight-Bench dataset {ds.name} v{ds.version} ({ds.id}).\nSee manifest.json for seeds, versions and checksums.\n"
                                  "Synthetic data: results are not equivalent to industrial deployment performance.\n")
     return buf.getvalue()
@@ -106,6 +115,22 @@ def public_question(q: Question) -> dict:
             "answer_schema": q.answer_schema, "evaluation_method": q.evaluation_method, "template_id": q.template_id,
             "template_version": q.template_version, "split": q.split, "set_kind": q.set_kind, "pair_key": q.pair_key,
             "reasoning_steps": q.reasoning_steps}
+
+
+def _chart_overlay(out, ra: dict, layers: set[str]) -> bytes:
+    """Chart overlay: element boxes (bars/points/slices) in teal, text boxes green if readable / red if not."""
+    if layers & {"component_boxes", "instance_masks"}:
+        for e in ra.get("elements", []):
+            if e.get("bbox"):
+                x1, y1, x2, y2 = map(int, e["bbox"])
+                cv2.rectangle(out, (x1, y1), (x2, y2), (180, 200, 20), 1)
+    if layers & {"defect_boxes", "defect_masks"}:
+        for t in ra.get("texts", []):
+            if t.get("bbox"):
+                x1, y1, x2, y2 = map(int, t["bbox"])
+                cv2.rectangle(out, (x1, y1), (x2, y2), (60, 170, 60) if t.get("visible") else (40, 40, 230), 1)
+    ok, buf = cv2.imencode(".png", out)
+    return buf.tobytes()
 
 
 def evaluation_export(db: Session, run_id: str) -> bytes:
@@ -144,6 +169,8 @@ def overlay_png(db: Session, sample_id: str, layers: set[str]) -> bytes:
     img = cv2.imread(str(safe_data_path(s.image_path)), cv2.IMREAD_COLOR)
     ra = db.query(SceneSpecification).filter(SceneSpecification.sample_id == sample_id).one().render_annotations
     out = img.copy()
+    if s.domain == "chart":
+        return _chart_overlay(out, ra, layers)
     if "defect_masks" in layers:
         dm = cv2.imread(str(safe_data_path(s.defect_mask_path)), cv2.IMREAD_UNCHANGED)
         col = np.zeros_like(out)

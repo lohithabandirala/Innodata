@@ -36,6 +36,21 @@ def init_db() -> None:
     from app.models import entities  # noqa: F401  (register models)
 
     Base.metadata.create_all(engine)
+    _add_missing_columns()
+
+
+# Lightweight additive migrations for databases created by an older version (create_all never alters tables).
+_ADDITIVE_COLUMNS = [("image_samples", "domain", "VARCHAR(16) NOT NULL DEFAULT 'pcb'")]
+
+
+def _add_missing_columns() -> None:
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, col, ddl in _ADDITIVE_COLUMNS:
+            if table in insp.get_table_names() and col not in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
 
 
 def get_db():

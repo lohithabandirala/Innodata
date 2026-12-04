@@ -133,6 +133,22 @@ def build_report(db: Session, run_id: str) -> tuple[str, dict]:
         if cal:
             L.append(f"- Calibration: Brier {cal['brier']:.3f}, ECE {cal['ece']:.3f} (n={cal['n']})")
         L.append("")
+    chart_models = [m for m in data["models"] if (m["metrics"].get("by_chart_type") or {})]
+    if chart_models:
+        L.append("## 6b. Chart understanding (domain = chart)")
+        L.append("Reference answers for charts are computed from the chart specification (exact data values); numeric answers are scored "
+                 "with the tolerance in config/charts.yaml.\n")
+        for m in chart_models:
+            mm = m["metrics"]
+            L.append(f"### {m['display_name']}{' (mock)' if m['is_mock'] else ''} — chart score {_fmt((mm.get('domain_scores') or {}).get('chart'))}")
+            L.append("- By chart type: " + ", ".join(f"{k} {v['accuracy']:.1%} (n={v['n']})" for k, v in mm["by_chart_type"].items()))
+            tpl = {k: v for k, v in (mm.get("by_template") or {}).items() if k.startswith("chart_")}
+            L.append("- By template: " + ", ".join(f"{k.removeprefix('chart_')} {v['accuracy']:.0%} (n={v['n']})" for k, v in tpl.items()))
+            for c, cm in (mm.get("capabilities") or {}).items():
+                if c.startswith("chart_") and cm.get("mean_abs_error") is not None:
+                    L.append(f"- {c}: mean absolute error {cm['mean_abs_error']:.2f}" +
+                             (f", mean relative error {cm['mean_rel_error']:.1%}" if cm.get("mean_rel_error") is not None else ""))
+        L.append("")
     L.append("## 7. Failure analysis")
     for m in data["models"]:
         f = m["metrics"].get("failures") or {}

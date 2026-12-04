@@ -75,6 +75,7 @@ def leaderboard(db: Session, dataset_id: str | None = None, include_mock: bool =
             "n_items": m.get("n_items"), "invalid_rate": m.get("invalid_rate"), "api_failure_rate": m.get("api_failure_rate"),
             "missing_capabilities": m.get("missing_capabilities", []),
             **{c: (caps.get(c) or {}).get("score") for c in LEADER_CAPS}, "robustness": rob,
+            "pcb_score": (m.get("domain_scores") or {}).get("pcb"), "chart_score": (m.get("domain_scores") or {}).get("chart"),
             "completed_at": run.completed_at,
         })
     real = sorted([r for r in rows if not r["is_mock"] and r["overall_score"] is not None], key=lambda r: -r["overall_score"])
@@ -98,7 +99,9 @@ def capabilities(db: Session, dataset_id: str | None = None) -> dict:
                     "count_error_distribution": m.get("count_error_distribution"), "iou_values": m.get("iou_values"),
                     "defect_confusion": m.get("defect_confusion"), "recognition_confusion": m.get("recognition_confusion"),
                     "failures": m.get("failures"), "counterfactual": m.get("counterfactual"), "robustness": m.get("robustness"),
-                    "overall_score": m.get("overall_score")})
+                    "overall_score": m.get("overall_score"), "domain_scores": m.get("domain_scores"), "by_domain": m.get("by_domain"),
+                    "by_template": m.get("by_template"), "by_chart_type": m.get("by_chart_type"),
+                    "chart_template_by_type": m.get("chart_template_by_type")})
     return {"models": out}
 
 
@@ -131,7 +134,8 @@ def failures(db: Session, run_id: str | None = None, model_id: str | None = None
                       "question_text": qq.question_text, "answer_type": qq.answer_type, "gold_answer": ref.gold_answer,
                       "model_answer": r.parsed_answer, "raw_response": (r.raw_response or "")[:1000], "status": r.status,
                       "failure_category": r.failure_category, "evidence_bbox": ref.evidence_bbox, "model_evidence_bbox": r.evidence_bbox,
-                      "iou": r.iou, "difficulty": qq.difficulty, "width": s.width, "height": s.height})
+                      "iou": r.iou, "difficulty": qq.difficulty, "width": s.width, "height": s.height, "domain": s.domain or "pcb",
+                      "chart_type": (ref.tags or {}).get("chart_type")})
     return {"total": total, "items": items}
 
 

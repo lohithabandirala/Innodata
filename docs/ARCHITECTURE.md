@@ -8,6 +8,7 @@
 | Component library | `synthetic_generator/components` | Footprints (pads), body sizes, polarity/pin-1 marker geometry for 7 component types; pads and solder joints are rendered per footprint |
 | Defects | `synthetic_generator/defects` | 15 injectors, each with feasibility checks, conflict prevention (one defect per component, no overlapping defect regions) and a geometric severity metric |
 | Rendering | `synthetic_generator/renderers` | `PillowRenderer`: board plane at 2× supersampling → downsample → lighting → homography → occluders → degradation. Masks are rasterised in the board plane and warped with the *same* homography (nearest neighbour). `BlenderRenderer`: runtime-detected optional backend |
+| Charts | `chart_generator/` | Second image family: seeded `ChartSpec` → matplotlib render + pixel annotations → spec-only `ChartGroundTruth` → 17 templates (see CHARTS.md). Stored as `ImageSample(domain="chart")`, scored by the shared runner |
 | Ground truth | `ground_truth/engine.py` | Pure functions over `SceneSpec` + `RenderAnnotations`; every query returns a unique answer or raises `Ambiguous` |
 | Questions | `question_generation` | 29 templates in 8 capabilities; generic validation; difficulty from measured properties |
 | Datasets | `dataset_management` | Pure pipeline (`pipeline.py`) and persistence (`service.py`): counterfactual pairs, robustness variants, group-level splits, manifest, checksums |
@@ -45,7 +46,7 @@ maps directly to the instance mask convention.
 - **New defect**: write an injector returning a `DefectSpec`, add drawing + mask in the renderer, add to `DEFECT_TYPES`.
 - **New question template**: add a `t_*` method that calls the ground-truth engine, register it in `TEMPLATES`, add a fixture in `tests/test_questions.py`.
 - **New provider**: subclass `BaseVisionModel` (`build_request`, `extract`), register in `PROVIDERS`, add to `config/models.yaml`.
-- **New image family**: implement a scene builder + renderer producing the same `SceneSpec`/`RenderAnnotations` contract.
+- **New image family**: implement a spec builder, renderer and ground truth, persist rows with a new `ImageSample.domain`, and prefix the capabilities (as `chart_generator/` does with `chart_*`). The runner, parser, scorer and analytics are domain-agnostic.
 
 ## Database
 

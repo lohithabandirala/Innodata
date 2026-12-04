@@ -47,6 +47,7 @@ class ImageSample(Base):
     design_id: Mapped[str] = mapped_column(String(64), index=True)
     group_id: Mapped[str] = mapped_column(String(64), index=True)   # leakage group (design + its variants)
     variant: Mapped[str] = mapped_column(String(48), default="base")
+    domain: Mapped[str] = mapped_column(String(16), default="pcb", server_default="pcb", index=True)   # pcb | chart
     split: Mapped[str] = mapped_column(String(16), index=True)
     seed: Mapped[int] = mapped_column(Integer)
     width: Mapped[int] = mapped_column(Integer)

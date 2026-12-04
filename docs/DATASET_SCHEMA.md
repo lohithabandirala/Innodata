@@ -76,3 +76,14 @@ in inspector views and gold-bearing exports. Answer types: `integer`, `yes_no`, 
 Categories 1–7 are component types, 100–114 defect categories. Each annotation carries `bbox` `[x,y,w,h]`, `area`,
 polygon `segmentation` from the warped visible mask, plus `instance_id`/`designator`/`visible_fraction` or
 `defect_id`/`observable`/`severity`.
+
+## Chart samples (`domain = "chart"`)
+
+`image_samples.domain` is `pcb` (default) or `chart`. Older SQLite databases get the column through an additive
+migration in `init_db`. Chart samples have no masks (`instance_mask_path` / `defect_mask_path` are null).
+`scene_specifications.spec` holds the `ChartSpec` (exact values, labels, colours, axis range, knobs) and
+`render_annotations` holds `ChartAnnotations` (pixel boxes of bars, points and slices, text boxes with readability,
+legend box, legend-occluded elements, quality metrics). Chart questions use capabilities prefixed `chart_` and the
+answer types `choice`, `integer`, `number`, `ranking` and `text`. Their reference answers carry
+`derivation = "chart_spec_ground_truth"` and tags such as `chart_type`, `axis_span`, `gap_frac`, `percent` and
+`tol_scale`. The dataset ZIP adds `chart_annotations.json`. See [CHARTS.md](CHARTS.md).

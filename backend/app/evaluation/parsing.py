@@ -141,7 +141,7 @@ def norm_choice(v, options):
         return lower[s2]
     if s in SYNONYMS and SYNONYMS[s] in lower:
         return lower[SYNONYMS[s]]
-    hits = {o for o in opts if re.search(rf"\b{re.escape(o.replace('_', ' '))}\b", s.replace("_", " "))}
+    hits = {o for o in opts if re.search(rf"\b{re.escape(o.replace('_', ' '))}\b", s.replace("_", " "), re.I)}
     hits |= {SYNONYMS[k] for k in SYNONYMS if SYNONYMS[k] in lower and re.search(rf"\b{re.escape(k)}\b", s)}
     if len(hits) == 1:
         return lower[next(iter(hits)).lower()] if next(iter(hits)).lower() in lower else None
@@ -207,6 +207,67 @@ def norm_structured(v, schema: dict):
     return out
 
 
+_NUM_RE = re.compile(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?")
+
+
+def norm_number(v):
+    """Parse one real number. Accepts '1,234.5', '42%', '$12', '−3' (unicode minus); rejects ranges/several numbers."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v) if v == v and abs(v) != float("inf") else None
+    if isinstance(v, str):
+        s = v.strip().replace("\u2212", "-").replace("\u2013", "-")
+        s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)
+        nums = _NUM_RE.findall(s)
+        if len(nums) == 1:
+            return float(nums[0])
+        w = _norm_token(s)
+        if w in NUM_WORDS:
+            return float(NUM_WORDS[w])
+    return None
+
+
+def norm_text(v):
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        v = str(v)
+    if not isinstance(v, str) or not v.strip():
+        return None
+    return v.strip()
+
+
+def canonical_text(s) -> str:
+    """Normalisation used to compare free-text labels: case, quotes, punctuation, whitespace, '&' vs 'and'."""
+    t = str(s).lower().replace("&", " and ")
+    t = re.sub(r"^\s*(the\s+)?(chart\s+)?title\s*(is)?\s*[:\-]?\s*", "", t)
+    t = re.sub(r"[\"'`\u2018\u2019\u201c\u201d]", "", t)
+    t = re.sub(r"[^\w%$°()]+", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def norm_ranking(v, options):
+    if not options:
+        return None
+    if isinstance(v, str):
+        j = None
+        try:
+            j = json.loads(v)
+        except Exception:
+            pass
+        v = j if isinstance(j, list) else [x for x in re.split(r"\s*(?:,|;|>|\n|\bthen\b|→|->)\s*", v) if x.strip()]
+    if not isinstance(v, (list, tuple)):
+        return None
+    out = []
+    for item in v:
+        c = norm_choice(str(item), options)
+        if c is None:
+            return None
+        out.append(c)
+    if len(out) != len(options) or len(set(out)) != len(out):
+        return None
+    return out
+
+
 def normalize_answer(value, answer_type: str, options=None, schema=None, width=None, height=None):
     if answer_type == "integer":
         return norm_integer(value)
@@ -218,6 +279,12 @@ def normalize_answer(value, answer_type: str, options=None, schema=None, width=N
         return norm_label(value)
     if answer_type == "bbox":
         return norm_bbox(value, width, height)
+    if answer_type == "number":
+        return norm_number(value)
+    if answer_type == "text":
+        return norm_text(value)
+    if answer_type == "ranking":
+        return norm_ranking(value, options)
     if answer_type == "structured":
         if isinstance(value, str):
             j = extract_json(value)
@@ -259,7 +326,7 @@ def parse_response(raw: str | None, answer_type: str, options=None, schema=None,
     t = _strip_fences(text)
     m = re.search(r"answer\s*[:=]\s*(.+)", t, re.I)
     body = m.group(1).strip().splitlines()[0] if m else t.strip()
-    if answer_type in ("integer", "yes_no", "choice", "label", "bbox"):
+    if answer_type in ("integer", "yes_no", "choice", "label", "bbox", "number", "text", "ranking"):
         cand = normalize_answer(body, answer_type, options, schema, width, height)
         if cand is None and answer_type == "yes_no":
             words = set(re.findall(r"\b(yes|no)\b", t.lower()))

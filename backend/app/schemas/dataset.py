@@ -20,8 +20,29 @@ class SplitConfig(BaseModel):
         return self
 
 
+CHART_TYPES = ("bar", "line", "pie")
+
+
+class ChartGenConfig(BaseModel):
+    """Chart-understanding image family (domain "chart"). See docs/CHARTS.md and config/charts.yaml."""
+    image_count: int = Field(20, ge=1, le=5000)        # used when domain == "both" (domain == "chart" uses image_count)
+    chart_types: list[str] = Field(default_factory=lambda: list(CHART_TYPES))
+    robustness_sets: int = Field(1, ge=0, le=50)       # each = 1 clean chart rendered under 5 conditions
+    questions_per_image: Optional[int] = Field(None, ge=1, le=20)   # default: the dataset's questions_per_image
+    templates: Optional[list[str]] = None
+
+    @field_validator("chart_types")
+    @classmethod
+    def _ct(cls, v):
+        bad = [c for c in v if c not in CHART_TYPES]
+        if bad or not v:
+            raise ValueError(f"chart_types must be a non-empty subset of {CHART_TYPES}")
+        return v
+
+
 class GenerationConfig(BaseModel):
     name: str = "demo"
+    domain: Literal["pcb", "chart", "both"] = "pcb"     # which image families the dataset contains
     image_count: int = Field(50, ge=1, le=5000)
     questions_per_image: int = Field(4, ge=1, le=20)
     seed: int = 2026
@@ -39,6 +60,11 @@ class GenerationConfig(BaseModel):
     robustness_boards: int = Field(1, ge=0, le=50)
     capabilities: Optional[list[str]] = None
     min_visible_fraction: float = Field(0.70, ge=0.3, le=1.0)
+    chart: ChartGenConfig = Field(default_factory=ChartGenConfig)
+
+    @property
+    def n_charts(self) -> int:
+        return 0 if self.domain == "pcb" else (self.image_count if self.domain == "chart" else self.chart.image_count)
 
     @field_validator("defect_types")
     @classmethod
@@ -57,6 +83,11 @@ class GenerationConfig(BaseModel):
 
     @model_validator(mode="after")
     def _budget(self):
+        n_ch = self.n_charts
+        if n_ch and n_ch < 5 * self.chart.robustness_sets + 1:
+            self.chart.robustness_sets = max(0, (n_ch - 1) // 6)
+        if self.domain == "chart":
+            return self
         if self.image_count < 2 * self.counterfactual_pairs + 8 * self.robustness_boards + 1:
             # shrink special sets for tiny datasets rather than failing
             self.robustness_boards = 0 if self.image_count < 12 else min(self.robustness_boards, (self.image_count - 1) // 10)

@@ -1,0 +1,36 @@
+# BoardSight-Bench chart-understanding task family (domain = "chart").
+# Ground truth is computed from the chart spec only; these knobs control generation, ambiguity
+# rejection and scoring tolerance. Values are a documented benchmark policy, not universal constants.
+
+generation:
+  chart_types: [bar, line, pie]
+  width: 800
+  height: 600
+  # per-difficulty knobs: categories range, probability of gridlines / value labels / rotated tick labels,
+  # probability of a deliberate near-tie (gap just above the rejection margin) and of an image degradation
+  difficulty_profiles:
+    easy:   {categories: [3, 5],  grid: 1.0, value_labels: 0.6, rotate: 0.0, near_tie: 0.0, degrade: 0.0}
+    medium: {categories: [4, 7],  grid: 0.7, value_labels: 0.3, rotate: 0.2, near_tie: 0.2, degrade: 0.2}
+    hard:   {categories: [6, 10], grid: 0.4, value_labels: 0.1, rotate: 0.5, near_tie: 0.5, degrade: 0.5}
+    expert: {categories: [8, 12], grid: 0.3, value_labels: 0.0, rotate: 0.6, near_tie: 0.7, degrade: 0.7}
+
+validation:
+  tie_margin_frac: 0.04        # compared bar/line values must differ by >= 4% of the axis span
+  pie_tie_margin_pct: 2.0      # compared pie slices must differ by >= 2 percentage points
+  threshold_margin_frac: 0.03  # no value may lie within 3% of the axis span of a counting threshold
+  trend_min_change_frac: 0.15  # |last - first| must be >= 15% of the span and agree with the fitted slope
+  max_ranking_items: 6
+
+scoring:
+  numeric_rel_tol: 0.05        # numeric answers: correct if |pred - gold| <= max(rel_tol * |gold|, abs_tol)
+  numeric_abs_tol_frac: 0.02   # abs_tol = 2% of the chart's axis span (doubled for differences)
+  percent_abs_tol: 2.5         # pie percentages: +/- 2.5 percentage points
+  # overall chart score = weighted macro-average over chart capabilities present
+  weights:
+    chart_extremum: 0.20
+    chart_value_reading: 0.20
+    chart_comparison: 0.15
+    chart_counting: 0.15
+    chart_ranking: 0.10
+    chart_trend: 0.10
+    chart_text_reading: 0.10

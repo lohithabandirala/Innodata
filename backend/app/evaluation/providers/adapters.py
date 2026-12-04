@@ -190,6 +190,13 @@ class RandomBaseline(_MockBase):
         elif t == "bbox":
             x1, y1 = r.uniform(0, 0.8), r.uniform(0, 0.8)
             a = [round(x1, 3), round(y1, 3), round(x1 + r.uniform(0.03, 0.2), 3), round(y1 + r.uniform(0.03, 0.2), 3)]
+        elif t == "number":
+            a = round(r.uniform(0, 100), 1)
+        elif t == "text":
+            a = r.choice(["Chart", "Results", "Data Overview"])
+        elif t == "ranking":
+            a = list(q.options or [])
+            r.shuffle(a)
         else:
             a = {}
             for k, v in dict(q.answer_schema or ()).items():
@@ -213,6 +220,12 @@ class ConstantBaseline(_MockBase):
             a = "R1"
         elif t == "bbox":
             a = [0.25, 0.25, 0.75, 0.75]
+        elif t == "number":
+            a = 50
+        elif t == "text":
+            a = "Chart"
+        elif t == "ranking":
+            a = list(q.options or [])
         else:
             a = {k: (2 if v == "integer" else v.split("|")[0]) for k, v in dict(q.answer_schema or ()).items()}
         return {"answer": a, "confidence": 0.5}

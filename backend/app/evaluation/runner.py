@@ -17,7 +17,7 @@ from app.core.logging import get_logger, log_event
 from app.database.session import SessionLocal
 from app.dataset_management.service import safe_data_path
 from app.evaluation.parsing import parse_response
-from app.evaluation.prompting import SYSTEM_PROMPT, PublicQuestion
+from app.evaluation.prompting import CHART_SYSTEM_PROMPT, SYSTEM_PROMPT, PublicQuestion
 from app.evaluation.registry import instantiate, key_present
 from app.evaluation.scoring import aggregate, score_item, scoring_policy
 from app.models.entities import Dataset, EvaluationRun, EvaluationScore, ImageSample, ModelConfiguration, ModelResponse, Question, ReferenceAnswer
@@ -32,6 +32,7 @@ class RunRequest(BaseModel):
     capabilities: list[str] | None = None
     splits: list[str] | None = None
     set_kinds: list[str] | None = None
+    domains: list[str] | None = None       # pcb | chart (None = all questions in the dataset)
     max_questions: int | None = Field(None, ge=1)
     repeats: int = Field(1, ge=1, le=10)
     concurrency: int = Field(4, ge=1, le=16)
@@ -41,6 +42,8 @@ class RunRequest(BaseModel):
 def _idem_key(req: RunRequest) -> str:
     payload = req.model_dump(exclude={"force_new", "concurrency"})
     payload["model_ids"] = sorted(payload["model_ids"])
+    if payload.get("domains") is None:
+        payload.pop("domains", None)   # keeps keys of pre-chart runs stable
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:32]
 
 
@@ -53,6 +56,8 @@ def select_questions(db: Session, req: RunRequest) -> list[Question]:
     if req.set_kinds:
         q = q.filter(Question.set_kind.in_(req.set_kinds))
     qs = q.order_by(Question.id).all()
+    if req.domains:
+        qs = [x for x in qs if ("chart" if x.capability.startswith("chart_") else "pcb") in req.domains]
     if req.max_questions:
         # stratified truncation: round-robin over capabilities, deterministic
         by = {}
@@ -92,6 +97,7 @@ def create_run(db: Session, req: RunRequest) -> tuple[EvaluationRun, bool]:
         total=len(qs) * len(rows) * req.repeats, is_mock=all(r.is_mock for r in rows),
         versions={"generator": GENERATOR_VERSION, "question_templates": QUESTION_TEMPLATE_VERSION, "scoring_policy": SCORING_POLICY_VERSION,
                   "system_prompt_sha256": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:16],
+                  "chart_system_prompt_sha256": hashlib.sha256(CHART_SYSTEM_PROMPT.encode()).hexdigest()[:16],
                   "model_settings": {r.id: {"provider": r.provider, "model_id": r.model_id, **(r.settings or {})} for r in rows}},
     )
     db.add(run)
@@ -210,7 +216,9 @@ def response_rows(db: Session, run_id: str, model_id: str) -> list[dict]:
                     "gold": ref.gold_answer, "pred": r.parsed_answer, "is_correct": r.is_correct, "score": r.score,
                     "abs_error": r.abs_error, "iou": r.iou, "confidence": r.confidence, "difficulty": q.difficulty,
                     "failure_category": r.failure_category, "status": r.status, "set_kind": q.set_kind, "pair_key": q.pair_key,
-                    "pair_role": s.pair_role, "repeat": r.repeat_index})
+                    "pair_role": s.pair_role, "repeat": r.repeat_index,
+                    "domain": "chart" if q.capability.startswith("chart_") else "pcb",
+                    "chart_type": (ref.tags or {}).get("chart_type"), "tags": ref.tags or {}})
     return out
 
 

@@ -10,6 +10,22 @@ provider adapters, scores them objectively and diagnoses their failures in a res
 
 > Synthetic benchmark. Results on these images are **not** equivalent to industrial deployment performance.
 
+**Two image domains, one evaluation stack.** The same pipeline also generates **synthetic charts** (bar, line and pie)
+with known data values. It asks 17 kinds of template questions (tallest bar, value of a category, difference, count
+above a threshold, ranking, highest series at x, trend, largest slice, slice percentage, title and legend reading) and
+auto-verifies the answers against the chart specification. A dataset can contain PCB boards, charts, or both, and
+analytics break accuracy down by chart type and question template. See [docs/CHARTS.md](docs/CHARTS.md).
+
+| Feature | PCB boards | Charts |
+|---|---|---|
+| Seeded procedural generator | scene graph, 7 component types, 15 defect injectors | bar (vertical/horizontal, grouped), line (multi-series), pie |
+| Pixel annotations | instance + defect masks, bboxes | bboxes of every bar / point / slice, text boxes + readability |
+| Ground truth | scene-graph engine | exact spec values (`chart_generator/ground_truth.py`) |
+| Templates | 29 in 8 capabilities | 17 in 7 chart capabilities |
+| Ambiguity rejection | visibility, uniqueness, leakage | near-ties, hidden labels, legend occlusion, flat trends, threshold margins |
+| Scoring | exact / IoU / structured | exact + normalised labels, numeric tolerance (`config/charts.yaml`), Kendall τ ranking, normalised text |
+| Robustness | 8 rendering conditions | original / JPEG / noise / blur / low resolution |
+
 ```
 scene spec (seeded) ──► defect injection ──► renderer (image + instance/defect masks, same homography)
         │                                                    │
@@ -40,21 +56,23 @@ boardsight-bench/
 │   │   │   ├── scene_graph/      seeded layout, labels, traces, test pads, lighting/camera/quality sampling
 │   │   │   ├── defects/          15 defect injectors with feasibility + severity rules
 │   │   │   └── renderers/        Pillow/OpenCV renderer (default) + optional Blender backend scaffold
+│   │   ├── chart_generator/      chart specs, matplotlib renderer, spec-only ground truth, 17 chart templates
 │   │   ├── ground_truth/         independent answer engine (counting, regions, orientation, spatial, board-level)
 │   │   ├── question_generation/  29 deterministic templates in 8 capabilities, validation, difficulty
 │   │   ├── dataset_management/   pipeline, counterfactual pairs, robustness variants, splits, manifest
 │   │   ├── evaluation/           prompting, provider adapters, parsing, scoring, runner, registry
 │   │   ├── services/             analytics, report, exports (ZIP/COCO/CSV/JSONL), overlays, real-image import
 │   │   └── main.py
-│   ├── tests/                    111 tests
+│   ├── tests/                    131 tests (20 for charts in test_charts.py)
 │   ├── generated_data/           images, masks, scene/annotation JSON, SQLite DB (git-ignored)
 │   └── requirements.txt
 ├── frontend/                     React + TypeScript + Vite + Tailwind + Recharts + Lucide
 │   └── src/{pages,components,charts,hooks,services,layouts,lib}
 ├── config/models.yaml            model registry + scoring policy (weights, IoU threshold)
 ├── config/generation.yaml        default demo dataset configuration
+├── config/charts.yaml            chart generation knobs, ambiguity margins, numeric tolerance, chart weights
 ├── docs/                         ARCHITECTURE, METHODOLOGY, EVALUATION_PROTOCOL, DATASET_SCHEMA, API_DOCUMENTATION
-├── scripts/                      generate_dataset.py, run_evaluation.py, blender_render_scene.py
+├── scripts/                      generate_dataset.py (--domain pcb|chart|both), generate_charts.py, run_evaluation.py, blender_render_scene.py
 ├── .env.example · docker-compose.yml · LICENSE
 ```
 
@@ -118,6 +136,22 @@ python scripts/generate_dataset.py --images 300 --questions-per-image 6 --seed 1
 The demo config yields 34 standard boards (≈25% defect-free controls), 4 counterfactual pairs and one robustness
 board rendered under 8 conditions; splits are assigned per board-design group (train/validation/test ≈ 60/20/20).
 
+## Generate a chart dataset
+
+```bash
+python scripts/generate_charts.py --images 60 --seed 7                    # bar / line / pie, ~5 questions each
+python scripts/generate_dataset.py --domain both --images 50 --chart-images 40   # PCB boards + charts in one dataset
+python scripts/run_evaluation.py --models mock:random-baseline --domains chart    # evaluate chart questions only
+```
+
+Dashboard: **Dataset Studio → Image domain → Charts** (or *PCB + charts*), then choose the chart types and robustness
+sets. Example: a bar chart rendered from the spec `{Rome: 11.5, Lima: 11.0, Cairo: 3.3, Seoul: 5.9, Madrid: 16.7}`
+gets the question *"Which category has the tallest bar?"*. The gold answer is `Madrid`, computed as `argmax` over the
+spec values with no model involved. A reply of `{"answer": "the Madrid bar"}` is normalised to `Madrid` and scored
+correct. If two bars were within 4% of the axis span, the question would be rejected as a near-tie.
+
+<img src="docs/screenshots/chart_bar_example.png" width="420" alt="synthetic bar chart"> <img src="docs/screenshots/chart_line_example.png" width="420" alt="synthetic line chart">
+
 ## Configure a multimodal model
 
 1. Put the key in `.env` (e.g. `OPENAI_API_KEY=sk-...`) and restart the backend.
@@ -149,7 +183,7 @@ everywhere, flagged in reports, and never ranked.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q          # 111 passed
+cd backend && python -m pytest -q          # 131 passed (111 PCB/platform + 20 chart)
 cd frontend && npm run build               # tsc type-check + production build
 ```
 
@@ -164,6 +198,12 @@ averaging, calibration and bootstrap CIs, provider request shapes, retries on 42
 temperature-unsupported adaptation, gold never reachable by providers, API end-to-end (generation, splits without
 design leakage, inspector gating, mock evaluation, dedup of identical runs, leaderboard rules, report, ZIP/COCO/CSV
 exports, failure gallery, cross-model comparison, human review agreement, path-traversal protection, real-image import).
+Chart tests (`test_charts.py`): determinism by seed (spec and pixels), tallest/shortest bar = argmax/argmin of the spec
+values (checked against rendered pixel heights too), value / difference / count / pie-percentage gold, trend and
+highest-series gold, rejection of near-ties, exact pie ties, hidden labels, threshold-adjacent values, flat trends and
+legend-occluded evidence, numeric tolerance, number/text/ranking parsing, Kendall τ, oracle answers scoring 100%,
+the chart system prompt, robustness sets sharing gold answers, and an end-to-end mixed PCB + chart dataset with a mock
+evaluation, API filters, chart overlays and ZIP export.
 
 ## Limitations
 
@@ -177,5 +217,7 @@ exports, failure gallery, cross-model comparison, human review agreement, path-t
   because most mounted parts are correctly oriented; read every capability against the mock constant/random baselines
   (or rebalance by raising the defect rate / adding orientation counterfactual pairs).
 - Difficulty thresholds and capability weights are documented policies, not universal constants.
+- Charts use a single matplotlib style. Stacked bars, scatter plots, dual axes and real-world chart images are not
+  covered yet, and label readability is checked geometrically, not perceptually (see docs/CHARTS.md).
 - Real-image transfer (VisA) supports only defect presence and single-region defect boxes; all other capabilities are
   reported as unsupported.
