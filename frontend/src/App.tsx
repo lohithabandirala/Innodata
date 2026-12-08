@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "@/layouts/AppLayout";
 import Overview from "@/pages/Overview";
 import DatasetStudio from "@/pages/DatasetStudio";
@@ -14,7 +14,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route path="/" element={<Overview />} />
+        <Route path="/" element={<Navigate to="/studio" replace />} />
+        <Route path="/overview" element={<Overview />} />
         <Route path="/studio" element={<DatasetStudio />} />
         <Route path="/explorer" element={<DatasetExplorer />} />
         <Route path="/lab" element={<EvaluationLab />} />
