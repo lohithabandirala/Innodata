@@ -42,7 +42,7 @@ export default function Analysis() {
       </PageHeader>
       <Card bodyClass="p-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72"><Field label="Dataset"><DatasetPicker allowAll value={ds} onChange={setDs} /></Field></div>
+          <div className="w-full sm:w-72"><Field label="Dataset"><DatasetPicker allowAll value={ds} onChange={setDs} /></Field></div>
           <div className="flex flex-wrap gap-1">
             {all.map((m: any) => <Chip key={m.model_config_id + m.run_id} active={!hidden.includes(m.model_config_id)} onClick={() => setHidden(hidden.includes(m.model_config_id) ? hidden.filter((x) => x !== m.model_config_id) : [...hidden, m.model_config_id])}>{name(m)}</Chip>)}
           </div>
@@ -67,7 +67,7 @@ export default function Analysis() {
 
           <div className="mb-2 mt-6 flex items-center gap-3">
             <h2 className="text-sm font-semibold">Error structure for</h2>
-            <div className="w-72"><Select value={focus} onChange={setFocus} options={all.map((m: any) => ({ value: m.model_config_id, label: name(m) }))} /></div>
+            <div className="w-full sm:w-72"><Select value={focus} onChange={setFocus} options={all.map((m: any) => ({ value: m.model_config_id, label: name(m) }))} /></div>
             {fm?.is_mock && <MockBadge />}
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
