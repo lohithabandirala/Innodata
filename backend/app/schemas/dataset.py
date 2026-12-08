@@ -25,7 +25,7 @@ CHART_TYPES = ("bar", "line", "pie")
 
 class ChartGenConfig(BaseModel):
     """Chart-understanding image family (domain "chart"). See docs/CHARTS.md and config/charts.yaml."""
-    image_count: int = Field(20, ge=1, le=5000)        # used when domain == "both" (domain == "chart" uses image_count)
+    image_count: int = Field(5, ge=1, le=5000)         # used when domain == "both" (domain == "chart" uses image_count)
     chart_types: list[str] = Field(default_factory=lambda: list(CHART_TYPES))
     robustness_sets: int = Field(1, ge=0, le=50)       # each = 1 clean chart rendered under 5 conditions
     questions_per_image: Optional[int] = Field(None, ge=1, le=20)   # default: the dataset's questions_per_image
