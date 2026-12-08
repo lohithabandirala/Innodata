@@ -13,7 +13,9 @@ export default function DatasetStudio() {
   const [busy, setBusy] = useState(false);
   const list = useApi<any[]>("/api/datasets", [], 1500, (d) => d.some((x) => x.status === "running" || x.status === "pending"));
   const [selected, setSelected] = useState<string | null>(null);
-  const samples = useApi<any>(selected ? `/api/datasets/${selected}/samples?limit=24` : null, [selected]);
+  const selectedStatus = list.data?.find((d) => d.id === selected)?.status;
+  // Refetch samples when the selected dataset finishes generating (otherwise images only appear after a remount / tab switch).
+  const samples = useApi<any>(selected && selectedStatus === "completed" ? `/api/datasets/${selected}/samples?limit=24` : null, [selected, selectedStatus]);
   const [sampleId, setSampleId] = useState<string | null>(null);
 
   useEffect(() => { if (defaults.data && !cfg) setCfg(defaults.data.config); }, [defaults.data]);
