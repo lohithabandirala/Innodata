@@ -13,7 +13,7 @@ export function Card({ title, subtitle, actions, className, children, bodyClass 
             {title && <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">{title}</h3>}
             {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
       <div className={cn("p-4", bodyClass)}>{children}</div>
@@ -136,10 +136,10 @@ export function PageHeader({ eyebrow, title, children, actions }: { eyebrow: str
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <div className="num text-[11px] uppercase tracking-[0.18em] text-teal-600 dark:text-signal">{eyebrow}</div>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{title}</h1>
+        <h1 className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{title}</h1>
         {children && <p className="mt-1.5 max-w-3xl text-sm text-slate-500 dark:text-slate-400">{children}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
