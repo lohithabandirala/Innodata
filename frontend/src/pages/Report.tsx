@@ -27,7 +27,7 @@ export default function Report() {
         </>}>
         Built only from stored results: objective, methodology, dataset characteristics, model comparison, category findings, failures, robustness, limitations and future work.
       </PageHeader>
-      <div className="mb-4 w-96"><Field label="Completed run"><Select value={id} onChange={setId} options={done.map((r) => ({ value: r.id, label: `${r.id}${r.is_mock ? " (mock)" : ""} · ${r.model_ids.length} model(s)` }))} /></Field></div>
+      <div className="mb-4 w-full sm:w-96"><Field label="Completed run"><Select value={id} onChange={setId} options={done.map((r) => ({ value: r.id, label: `${r.id}${r.is_mock ? " (mock)" : ""} · ${r.model_ids.length} model(s)` }))} /></Field></div>
       <ErrorNote error={err} />
       <Card>{!done.length ? <Empty title="No completed runs yet" /> : loading ? <Spinner /> : md ? <article className="mx-auto max-w-4xl"><Markdown text={md} /></article> : null}</Card>
     </div>
