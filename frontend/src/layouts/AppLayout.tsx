@@ -6,8 +6,8 @@ import { api, inspectorToken } from "@/services/api";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { to: "/", label: "Research Overview", icon: LayoutDashboard, end: true },
   { to: "/studio", label: "Dataset Studio", icon: FlaskConical },
+  { to: "/overview", label: "Research Overview", icon: LayoutDashboard },
   { to: "/explorer", label: "Dataset Explorer", icon: Database },
   { to: "/lab", label: "Evaluation Lab", icon: Beaker },
   { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
@@ -50,7 +50,7 @@ export default function AppLayout() {
         </div>
         <nav className="flex-1 space-y-0.5 px-3">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end}
+            <NavLink key={n.to} to={n.to}
               className={({ isActive }) => cn("flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] transition",
                 isActive ? "bg-signal/10 font-medium text-teal-700 dark:text-signal" : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-ink-800 dark:hover:text-slate-200")}>
               <n.icon className="h-4 w-4" />
