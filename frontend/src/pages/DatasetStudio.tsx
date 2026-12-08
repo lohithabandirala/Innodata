@@ -81,7 +81,7 @@ export default function DatasetStudio() {
               </Field>
               <div>
                 <div className="label mb-1">Difficulty mix (target)</div>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {["easy", "medium", "hard", "expert"].map((k) => (
                     <label key={k} className="text-[11px] text-slate-500">{k}
                       <input className="input num mt-0.5" type="number" step={0.05} min={0} value={diff[k] ?? 0} onChange={(e) => set("difficulty_distribution", { ...diff, [k]: +e.target.value })} />
