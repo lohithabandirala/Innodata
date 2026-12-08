@@ -1,6 +1,6 @@
 # Default demonstration dataset configuration (maps 1:1 to GenerationConfig).
 name: demo
-image_count: 50
+image_count: 5
 questions_per_image: 4
 seed: 2026
 defect_rate: 0.75

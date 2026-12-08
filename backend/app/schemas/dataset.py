@@ -43,7 +43,7 @@ class ChartGenConfig(BaseModel):
 class GenerationConfig(BaseModel):
     name: str = "demo"
     domain: Literal["pcb", "chart", "both"] = "pcb"     # which image families the dataset contains
-    image_count: int = Field(50, ge=1, le=5000)
+    image_count: int = Field(5, ge=1, le=5000)
     questions_per_image: int = Field(4, ge=1, le=20)
     seed: int = 2026
     defect_types: list[str] = Field(default_factory=lambda: list(DEFECT_TYPES))

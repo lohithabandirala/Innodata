@@ -114,7 +114,7 @@ export default function DatasetStudio() {
           )}
         </Card>
         <Card title="Datasets" subtitle="Generation runs in the background; progress updates live" className="lg:col-span-2" bodyClass="p-0">
-          {!list.data?.length ? <div className="p-4"><Empty title="No datasets yet">Start with the default demo configuration (50 images, ~200 questions).</Empty></div> : (
+          {!list.data?.length ? <div className="p-4"><Empty title="No datasets yet">Start with the default demo configuration (5 images, ~20 questions).</Empty></div> : (
             <div className="divide-y divide-slate-100 dark:divide-ink-800">
               {list.data.map((d) => (
                 <div key={d.id} onClick={() => d.status === "completed" && setSelected(d.id)}
