@@ -35,7 +35,7 @@ export default function Leaderboard() {
       </PageHeader>
       <Card bodyClass="p-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72"><Field label="Dataset"><DatasetPicker allowAll value={ds} onChange={setDs} /></Field></div>
+          <div className="w-full sm:w-72"><Field label="Dataset"><DatasetPicker allowAll value={ds} onChange={setDs} /></Field></div>
           <div className="w-60"><Field label="Filter provider / model"><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. gemini" /></Field></div>
           <Chip active={mock} onClick={() => setMock(!mock)}>show mock baselines</Chip>
         </div>
