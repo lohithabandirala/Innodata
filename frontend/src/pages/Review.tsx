@@ -47,7 +47,7 @@ export default function Review() {
       </div>
       <Card className="mt-4" bodyClass="p-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72"><Field label="Dataset"><DatasetPicker value={ds} onChange={setDs} /></Field></div>
+          <div className="w-full sm:w-72"><Field label="Dataset"><DatasetPicker value={ds} onChange={setDs} /></Field></div>
           <div className="w-48"><Field label="Reviewer"><input className="input" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="your name" /></Field></div>
           <Button onClick={() => setSeed(seed + 1)}>New stratified sample</Button>
           {s?.flags && Object.entries(s.flags).map(([k, v]: any) => <Badge key={k} tone="amber">{human(k)} {v}</Badge>)}
